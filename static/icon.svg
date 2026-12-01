@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#3b82f6"/>
+<stop offset="1" stop-color="#1e40af"/>
+</linearGradient>
+</defs>
+<rect x="3" y="3" width="58" height="58" rx="15" fill="url(#tile)"/>
+<path d="M23.50 32.50 L27.60 17.00" fill="none" stroke="#a9c6fb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40.50 32.50 L36.40 17.00" fill="none" stroke="#a9c6fb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M15.20 17.00 L32.00 48.00 L48.80 17.00" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="27.60" cy="17.00" r="3" fill="#a9c6fb"/>
+<circle cx="36.40" cy="17.00" r="3" fill="#a9c6fb"/>
+<circle cx="15.20" cy="17.00" r="4.3" fill="#ffffff"/>
+<circle cx="48.80" cy="17.00" r="4.3" fill="#ffffff"/>
+<circle cx="23.50" cy="32.50" r="3.9" fill="#ffffff"/>
+<circle cx="40.50" cy="32.50" r="3.9" fill="#ffffff"/>
+<circle cx="32.00" cy="48.00" r="6" fill="#4ade80"/>
+</svg>

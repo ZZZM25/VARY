@@ -1,0 +1,229 @@
+{
+ "contractName": "VARYRegistry",
+ "compiler": "0.8.24",
+ "evmVersion": "paris",
+ "abi": [
+  {
+   "inputs": [],
+   "stateMutability": "nonpayable",
+   "type": "constructor"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "bytes32",
+     "name": "dataset",
+     "type": "bytes32"
+    },
+    {
+     "indexed": true,
+     "internalType": "uint256",
+     "name": "version",
+     "type": "uint256"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint64",
+     "name": "n",
+     "type": "uint64"
+    },
+    {
+     "indexed": false,
+     "internalType": "bytes32",
+     "name": "rootS",
+     "type": "bytes32"
+    },
+    {
+     "indexed": false,
+     "internalType": "bytes32",
+     "name": "rootT",
+     "type": "bytes32"
+    },
+    {
+     "indexed": false,
+     "internalType": "bytes32",
+     "name": "paramsHash",
+     "type": "bytes32"
+    }
+   ],
+   "name": "Published",
+   "type": "event"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "bytes32",
+     "name": "dataset",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "uint256",
+     "name": "version",
+     "type": "uint256"
+    }
+   ],
+   "name": "getVersion",
+   "outputs": [
+    {
+     "components": [
+      {
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint64",
+       "name": "timestamp",
+       "type": "uint64"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "rootS",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "rootT",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "paramsHash",
+       "type": "bytes32"
+      }
+     ],
+     "internalType": "struct VARYRegistry.Entry",
+     "name": "",
+     "type": "tuple"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "bytes32",
+     "name": "dataset",
+     "type": "bytes32"
+    }
+   ],
+   "name": "latest",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "version",
+     "type": "uint256"
+    },
+    {
+     "components": [
+      {
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint64",
+       "name": "timestamp",
+       "type": "uint64"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "rootS",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "rootT",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "paramsHash",
+       "type": "bytes32"
+      }
+     ],
+     "internalType": "struct VARYRegistry.Entry",
+     "name": "entry",
+     "type": "tuple"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "owner",
+   "outputs": [
+    {
+     "internalType": "address",
+     "name": "",
+     "type": "address"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "bytes32",
+     "name": "dataset",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "uint64",
+     "name": "n",
+     "type": "uint64"
+    },
+    {
+     "internalType": "bytes32",
+     "name": "rootS",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "bytes32",
+     "name": "rootT",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "bytes32",
+     "name": "paramsHash",
+     "type": "bytes32"
+    }
+   ],
+   "name": "publish",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "version",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "bytes32",
+     "name": "dataset",
+     "type": "bytes32"
+    }
+   ],
+   "name": "versionCount",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  }
+ ],
+ "bytecode": "0x60a060405234801561001057600080fd5b50336080526080516106e56100366000396000818160a8015261012f01526106e56000f3fe608060405234801561001057600080fd5b50600436106100575760003560e01c8063072c93681461005c57806379feb107146100825780638da5cb5b146100a3578063af904a06146100e2578063c39e4d2214610102575b600080fd5b61006f61006a36600461054d565b610122565b6040519081526020015b60405180910390f35b6100956100903660046105a2565b610334565b6040516100799291906105bb565b6100ca7f000000000000000000000000000000000000000000000000000000000000000081565b6040516001600160a01b039091168152602001610079565b6100f56100f036600461060f565b610438565b6040516100799190610631565b61006f6101103660046105a2565b60009081526020819052604090205490565b6000336001600160a01b037f000000000000000000000000000000000000000000000000000000000000000016146101a15760405162461bcd60e51b815260206004820152601f60248201527f6f6e6c79207468652064617461206f776e65722063616e207075626c6973680060448201526064015b60405180910390fd5b600086815260208190526040902080541561024457805481906101c690600190610678565b815481106101d6576101d6610699565b600091825260209091206004909102015467ffffffffffffffff90811690871610156102445760405162461bcd60e51b815260206004820152601860248201527f76657273696f6e732061726520617070656e642d6f6e6c7900000000000000006044820152606401610198565b6040805160a08101825267ffffffffffffffff88811680835242821660208085019182528486018b815260608087018c815260808089018d81528b5460018082018e5560008e81528890209b516004909202909b01805498518b16600160401b026fffffffffffffffffffffffffffffffff1990991691909a1617969096178855925197870197909755955160028601559151600390940193909355855485519283529282018a90529381018890529182018690529350839189917ff2b92fb005e3a804772fb3632d185e71806beb860915ea166460150e109b74d7910160405180910390a35095945050505050565b6040805160a081018252600080825260208083018290528284018290526060830182905260808301829052848252819052919091205490816103ac5760405162461bcd60e51b81526020600482015260116024820152701b9bdd1a1a5b99c81c1d589b1a5cda1959607a1b6044820152606401610198565b60008381526020819052604090206103c5600184610678565b815481106103d5576103d5610699565b60009182526020918290206040805160a0810182526004909302909101805467ffffffffffffffff8082168552600160401b9091041693830193909352600183015490820152600282015460608201526003909101546080820152919391925050565b6040805160a0810182526000808252602082018190529181018290526060810182905260808101919091526001821015801561048257506000838152602081905260409020548211155b6104c05760405162461bcd60e51b815260206004820152600f60248201526e37379039bab1b4103b32b939b4b7b760891b6044820152606401610198565b60008381526020819052604090206104d9600184610678565b815481106104e9576104e9610699565b60009182526020918290206040805160a0810182526004909302909101805467ffffffffffffffff8082168552600160401b909104169383019390935260018301549082015260028201546060820152600390910154608082015290505b92915050565b600080600080600060a0868803121561056557600080fd5b85359450602086013567ffffffffffffffff8116811461058457600080fd5b94979496505050506040830135926060810135926080909101359150565b6000602082840312156105b457600080fd5b5035919050565b82815260c08101610608602083018467ffffffffffffffff808251168352806020830151166020840152506040810151604083015260608101516060830152608081015160808301525050565b9392505050565b6000806040838503121561062257600080fd5b50508035926020909101359150565b60a08101610547828467ffffffffffffffff808251168352806020830151166020840152506040810151604083015260608101516060830152608081015160808301525050565b8181038181111561054757634e487b7160e01b600052601160045260246000fd5b634e487b7160e01b600052603260045260246000fdfea264697066735822122046fadc5c9746af86f80e42929d18751a9714004a9519b9bafac81f3bd979bbb964736f6c63430008180033"
+}

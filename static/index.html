@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VARY · Verifiable Trajectory Queries</title>
+<link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/css/vary.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+
+<div class="loading" id="loading">Building the indexes and publishing the digests on chain…</div>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="logo" src="/static/icon.svg" alt="">
+    <b>VARY</b>
+    <span class="sub">Verifiable trajectory queries over space, time, and attributes</span>
+  </div>
+  <nav class="roles" id="roles">
+    <button data-role="client">Client</button>
+    <button data-role="sp">Service provider</button>
+    <button data-role="do">Data owner</button>
+    <button data-role="chain">Blockchain</button>
+  </nav>
+  <div class="top-right">
+    <label>Dataset <select class="select" id="dataset"></select></label>
+    <span class="chainstat" id="chainStat" title="Digests on chain"><span class="dot"></span><span id="chainText">connecting…</span></span>
+  </div>
+</header>
+
+<main>
+  <section class="screen" id="scr-client">
+    <div class="panel" style="grid-area:q">
+      <div class="panel-h"><span class="pn">1</span><h2>Query</h2><span class="grow"></span><span class="sub" id="shapeLine"></span></div>
+      <div class="panel-b">
+        <div class="pred s" id="predS">
+          <div class="ph"><span class="key">S</span><span class="ttl">Spatial range</span><span class="grow"></span><label class="switch"><input type="checkbox" id="onS" checked><span></span></label></div>
+          <div class="body">
+            <div class="row wrap"><button class="btn sm" id="drawBtn">Draw on map</button><div class="chips" id="presetChips"></div></div>
+            <div class="readout"><span id="sRead">—</span><span id="sSize"></span></div>
+          </div>
+        </div>
+        <div class="pred t" id="predT">
+          <div class="ph"><span class="key">T</span><span class="ttl">Time window</span><span class="grow"></span><label class="switch"><input type="checkbox" id="onT" checked><span></span></label></div>
+          <div class="body">
+            <div class="brush" id="brushT" style="--c: var(--t)"></div>
+            <div class="chips" id="tChips" style="margin-top:6px"></div>
+            <div class="readout"><span id="tRead">—</span><span id="tLen"></span></div>
+          </div>
+        </div>
+        <div class="pred a" id="predA">
+          <div class="ph"><span class="key">A</span><span class="ttl">Average speed</span><span class="dim small">both indexes</span><span class="grow"></span><label class="switch"><input type="checkbox" id="onA" checked><span></span></label></div>
+          <div class="body">
+            <div class="brush" id="brushA" style="--c: var(--a)"></div>
+            <div class="readout"><span id="aRead">—</span><span id="aBuckets"></span></div>
+          </div>
+        </div>
+        <div class="pred f off" id="predF">
+          <div class="ph"><span class="key">F</span><span class="ttl">Further attributes</span><span class="dim small">TA-tree</span><span class="grow"></span><label class="switch"><input type="checkbox" id="onF"><span></span></label></div>
+          <div class="body">
+            <div class="small muted">Trip length</div>
+            <div class="brush plain" id="brushL" style="--c: var(--f)"></div>
+            <div class="readout" style="margin-top:0"><span id="lRead">—</span></div>
+            <div class="small muted" style="margin-top:6px">Duration</div>
+            <div class="brush plain" id="brushD" style="--c: var(--f)"></div>
+            <div class="readout" style="margin-top:0"><span id="dRead">—</span></div>
+          </div>
+        </div>
+        <div style="padding-top:12px" id="runRow"><button class="btn primary wide" id="runBtn">Run query</button></div>
+        <div style="padding-top:12px" class="row" id="lookupRow"><input class="input" id="lookupId" placeholder="identifier, e.g., 1234" inputmode="numeric"><button class="btn sm" id="lookupBtn">Look up</button></div>
+      </div>
+    </div>
+    <div class="panel" style="grid-area:map">
+      <div class="panel-h"><span class="pn">2</span><h2>Map</h2><span class="sub">the query rectangle, the relevant road segments, and the verified results</span></div>
+      <div class="panel-b flush" id="slot-client"></div>
+    </div>
+    <div class="panel" style="grid-area:res">
+      <div class="panel-h"><span class="pn">4</span><h2>Results</h2><span class="grow"></span><span class="sub" id="resCount"></span></div>
+      <div class="panel-b" style="padding:0" id="resBody"><div class="empty">No query yet.</div></div>
+    </div>
+    <div class="panel" style="grid-area:ver">
+      <div class="panel-h"><span class="pn">3</span><h2>Verification</h2><span class="grow"></span><span class="sub">by the client</span></div>
+      <div class="panel-b" id="verBody"><div class="empty">Run a query.</div></div>
+    </div>
+  </section>
+  <section class="screen" id="scr-sp">
+    <div class="panel" style="grid-area:map">
+      <div class="panel-h"><span class="pn">1</span><h2>RA-tree on the map</h2><span class="sub" id="spMapSub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">the skeleton nodes that the client's last query opened and pruned</span><span class="grow"></span>
+        <span class="sub" id="spPruneLab" style="flex:none">Skip by identifier intervals</span><label class="switch" title="Skip every chain and block whose identifier interval misses Rt"><input type="checkbox" id="spPrune" checked><span></span></label></div>
+      <div class="panel-b flush" id="slot-sp"><div class="cmp-box" id="spCompare" style="display:none"></div></div>
+    </div>
+    <div class="panel" style="grid-area:rec">
+      <div class="panel-h"><span class="pn">2</span><h2>Edge record</h2><span class="grow"></span><span class="sub" id="recSub">click a highlighted road segment</span></div>
+      <div class="panel-b" id="recBody"><div class="empty">Click a highlighted road segment on the map.</div></div>
+    </div>
+    <div class="panel" style="grid-area:ta">
+      <div class="panel-h"><span class="pn">3</span><h2>TA-tree walk</h2><span class="sub" id="taCaption" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><span class="grow"></span>
+        <div class="legend-sq" style="flex-wrap:nowrap">
+          <span><i style="background:#e5e7eb"></i>pruned</span>
+          <span><i style="background:#bfd0f5"></i>certified</span>
+          <span><i style="background:#f3f4f6;border-color:#9aa3af"></i>opened</span>
+          <span><i style="background:#1d4ed8"></i>match</span>
+          <span><i style="background:#9aa3af"></i>reject</span>
+        </div></div>
+      <div class="panel-b flush"><canvas id="taCanvas" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
+    </div>
+    <div class="panel" style="grid-area:atk">
+      <div class="panel-h"><span class="pn">4</span><h2>Attacks</h2><span class="grow"></span><span class="sub">on the client's last query</span></div>
+      <div class="panel-b">
+        <div id="attackList"></div>
+        <div class="row" style="margin:10px 0"><button class="btn primary grow" id="atkRun">Answer with the selected attacks</button><button class="btn" id="spOverwrite" title="Call publish() on the contract from the SP's account">Publish as SP</button></div>
+        <div id="attackReport"></div>
+      </div>
+    </div>
+  </section>
+  <section class="screen" id="scr-do">
+    <div class="panel" style="grid-area:ds">
+      <div class="panel-h"><span class="pn">1</span><h2>Dataset and indexes</h2></div>
+      <div class="panel-b" id="dsBody"></div>
+    </div>
+    <div class="panel" style="grid-area:map">
+      <div class="panel-h"><span class="pn">2</span><h2>Road network</h2><span class="sub" id="doMapSub">and the trajectories of the last batch</span></div>
+      <div class="panel-b flush" id="slot-do"></div>
+    </div>
+    <div class="panel" style="grid-area:app">
+      <div class="panel-h"><span class="pn">3</span><h2>Append and publish</h2></div>
+      <div class="panel-b">
+        <div class="row"><button class="btn primary" id="appendBtn">Append next batch</button><span class="muted small" id="nextBatch"></span></div>
+        <div id="appendOut" style="margin-top:6px"><div class="empty" style="padding:12px">No batch appended yet.</div></div>
+      </div>
+    </div>
+    <div class="panel" style="grid-area:cost">
+      <div class="panel-h"><span class="pn">4</span><h2>Update cost per version</h2><span class="sub">trajectories appended and time per update</span></div>
+      <div class="panel-b flush"><div id="appendChart" style="position:absolute;inset:6px 8px 4px 4px"></div></div>
+    </div>
+  </section>
+  <section class="screen" id="scr-chain">
+    <div class="panel" style="grid-area:st">
+      <div class="panel-h"><span class="pn">1</span><h2>Chain</h2><span class="sub" id="chainLabel"></span></div>
+      <div class="panel-b" id="chainStatus"></div>
+    </div>
+    <div class="panel" style="grid-area:blk">
+      <div class="panel-h"><span class="pn">2</span><h2>Blocks</h2><span class="sub">each block points to its predecessor, and a click on a block shows its transaction</span></div>
+      <div class="panel-b"><div class="blockchain" id="blockchain"></div></div>
+    </div>
+    <div class="panel" style="grid-area:sto">
+      <div class="panel-h"><span class="pn">3</span><h2>Contract storage</h2><span class="sub mono" id="storageSub"></span></div>
+      <div class="panel-b" id="storageBody"></div>
+    </div>
+    <div class="panel" style="grid-area:tx">
+      <div class="panel-h"><span class="pn">4</span><h2>Transactions and reads</h2></div>
+      <div class="panel-b" id="txBody"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
