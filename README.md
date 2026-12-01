@@ -68,7 +68,7 @@ VARY has four interfaces, one per party. The bar at the top switches between the
 | Interface | Panel 1 | Panel 2 | Panel 3 | Panel 4 |
 |---|---|---|---|---|
 | 👤 **Client** | Query | Map | Verification | Results |
-| 🏢 **Service provider** | RA-tree on the map | Edge record | TA-tree walk | Attacks |
+| 🏢&nbsp;**Service&nbsp;provider** | RA-tree on the map | Edge record | TA-tree walk | Attacks |
 | 📦 **Data owner** | Dataset and indexes | Road network | Append and publish | Update cost per version |
 | 🔗 **Blockchain** | Chain | Blocks | Contract storage | Transactions and reads |
 
@@ -120,14 +120,14 @@ The four scenarios can be run on the sample data.
 
 | Dataset | Period | Trajectories | Version 1 | Batch | Intersections | Road segments | Folder |
 |---|---|---:|---:|---|---:|---:|---|
-| 🚕 **Xi'an** | Oct 1-7, 2018 | 9,699 | 7,223 | 3 hours | 3,946 | 6,167 | `data/xian` |
-| 🚕 **Chengdu** | October 2018 | 148,651 | 111,488 | 1 hour | 5,725 | 8,831 | `data/chengdu` |
-| 🌏 **Geolife** | 2008-2009 | 23,023 | 17,267 | 2 weeks | 237,210 | 258,682 | `data/geolife` |
+| **Xi'an** | Oct 1-7, 2018 | 9,699 | 7,223 | 3 hours | 3,946 | 6,167 | `data/xian` |
+| **Chengdu** | October 2018 | 148,651 | 111,488 | 1 hour | 5,725 | 8,831 | `data/chengdu` |
+| **Geolife** | 2008-2009 | 23,023 | 17,267 | 2 weeks | 237,210 | 258,682 | `data/geolife` |
 
 The trajectories are counted after map matching and cleaning. Only the sample data is included in this repository.
 
-- **Xi'an and Chengdu** are from DiDi: https://outreach.didichuxing.com/
-- **Geolife** is from Microsoft Research: https://www.microsoft.com/en-us/download/details.aspx?id=52367
+- 🚕 **Xi'an and Chengdu** are from DiDi: https://outreach.didichuxing.com/
+- 🌏 **Geolife** is from Microsoft Research: https://www.microsoft.com/en-us/download/details.aspx?id=52367
 
 ### Data Format
 
