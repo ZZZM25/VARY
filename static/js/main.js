@@ -46,14 +46,13 @@ class App {
       this.map.setPlan(null);
       this.map.setResults([]);
       this.map.setBatch([]);
-      $("#lookupId").value = "";
       await this.refresh();
       if (no !== this.loadNo) return;
       this.map.fitCity(this.meta.center, this.meta.zoom);
       this.client.init(this.meta);
       this.res = null;
       this.sp.render(null);
-      await this.client.run({}, true);
+      await this.client.run(true);
       if (this.role === "do") this.map.fitCity(this.meta.center, this.meta.zoom - 0.5);
     } catch (e) {
       if (no === this.loadNo) toast(esc(e.message), "bad", 8000);
@@ -70,7 +69,7 @@ class App {
     this.ch = ch;
     setTz(meta.tz);
     const h = ch.history[ch.history.length - 1];
-    $("#chainText").innerHTML = `Chain: <b>v${h.version}</b>, block ${ch.info.height}`;
+    $("#chainText").innerHTML = `Blockchain: <b>version ${h.version}</b>, block ${ch.info.height}`;
     this.client.update(meta);
     this.chain.render(meta, ch);
     await this.do.render(meta, ch);

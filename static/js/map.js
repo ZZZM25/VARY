@@ -69,18 +69,24 @@ const C = {
   sel: "#111827",
 };
 
+const Basemap = L.TileLayer.extend({
+  _clampZoom: (z) => (z < 14 ? Math.min(z, 12) : 14),
+  _initTile(tile) {
+    L.TileLayer.prototype._initTile.call(this, tile);
+    tile.style.width = tile.style.height = "257px";
+  },
+});
+
 export class MapView {
   constructor() {
     this.div = el(`<div id="map" style="position:absolute;inset:0"></div>`);
     this.map = L.map(this.div, { zoomControl: false, zoomSnap: 0.25, wheelPxPerZoomLevel: 100 });
+    this.map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     L.control.zoom({ position: "bottomright" }).addTo(this.map);
-    for (const [p, z] of [["sk", 405], ["net", 410], ["res", 420], ["anim", 430], ["labels", 440]]) this.map.createPane(p).style.zIndex = z;
-    this.map.getPane("labels").style.pointerEvents = "none";
-    const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
-    this.base = L.tileLayer(esri + "World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-      attribution: "Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors", maxZoom: 19, maxNativeZoom: 16,
+    for (const [p, z] of [["sk", 405], ["net", 410], ["res", 420], ["anim", 430]]) this.map.createPane(p).style.zIndex = z;
+    this.base = new Basemap("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors", maxZoom: 19,
     }).addTo(this.map);
-    this.labels = L.tileLayer(esri + "World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { pane: "labels", opacity: 0.7, maxZoom: 19, maxNativeZoom: 16 }).addTo(this.map);
     this.mode = "query";
     this.show = { base: true, sk: true, anim: false };
     this.plan = { in: new Set(), cross: new Set() };
@@ -101,6 +107,7 @@ export class MapView {
     this.onEdge = () => {};
     this._hud();
     this._draw();
+    this.map.on("resize", () => this.limit());
     this.map.on("click", (e) => this._click(e));
     const loop = () => {
       if (this.show.anim && this.mode === "query" && this.anim && this.anim.items.length) this.animLayer.frame();
@@ -117,6 +124,7 @@ export class MapView {
     this._legend();
     setTimeout(() => {
       this.map.invalidateSize();
+      this.limit();
       this.redrawAll();
     }, 0);
   }
@@ -126,7 +134,7 @@ export class MapView {
     const tb = el(`<div class="box toolbar">
         <button class="btn on" data-k="base">Basemap</button>
         <button class="btn on" data-k="sk">Skeleton</button>
-        <button class="btn" data-k="anim">Replay</button>
+        <button class="btn" data-k="anim">Animate</button>
       </div>`);
     tb.querySelectorAll("button").forEach((b) =>
       b.addEventListener("click", (ev) => {
@@ -135,8 +143,8 @@ export class MapView {
         this.show[k] = !this.show[k];
         b.classList.toggle("on", this.show[k]);
         if (k === "base") {
-          if (this.show.base) { this.base.addTo(this.map); this.labels.addTo(this.map); }
-          else { this.base.remove(); this.labels.remove(); }
+          if (this.show.base) this.base.addTo(this.map);
+          else this.base.remove();
         }
         if (k === "anim" && this.anim) this.anim.start = performance.now();
         this.redrawAll();
@@ -160,11 +168,11 @@ export class MapView {
   }
 
   _legend() {
-    const q = `<span><i style="border-color:${C.inS}"></i>segment inside S</span><span><i style="border-color:${C.cross}"></i>segment crossing S</span>`;
+    const q = `<span><i style="border-color:${C.inS}"></i>Road segment inside S</span><span><i style="border-color:${C.cross}"></i>Road segment crossing S</span>`;
     const html = {
-      overview: `<span><i style="border-color:${C.road}"></i>road segment</span><span><i style="border-color:${C.res}"></i>trajectory of the last batch</span>`,
-      query: `<span><i class="dash" style="border-color:${C.rect}"></i>S</span>${q}<span><i style="border-color:${C.res}"></i>verified result</span>`,
-      structures: `${q}<span><i class="sq" style="border-color:#1d4ed8;background:rgba(29,78,216,.06)"></i>opened skeleton leaf</span><span><i class="sq" style="border-color:#9aa3af;background:rgba(107,114,128,.12)"></i>pruned skeleton node</span>`,
+      overview: `<span><i style="border-color:${C.road}"></i>Road segment</span><span><i style="border-color:${C.res}"></i>Appended trajectory</span>`,
+      query: `<span><i class="dash" style="border-color:${C.rect}"></i>S</span>${q}<span><i style="border-color:${C.res}"></i>Result</span>`,
+      structures: `${q}<span><i class="sq" style="border-color:#1d4ed8;background:rgba(29,78,216,.06)"></i>Opened leaf</span><span><i class="sq" style="border-color:#9aa3af;background:rgba(107,114,128,.12)"></i>Pruned node</span>`,
     }[this.mode];
     this.legendBox.innerHTML = html || "";
   }
@@ -236,7 +244,17 @@ export class MapView {
     this.ev = Int32Array.from(net.edges.filter((_, k) => k % 2 === 1));
     this.eids = net.eids;
     this.eidx = new Map(net.eids.map((e, k) => [e, k]));
+    const lon = this.lonlat.filter((_, k) => k % 2 === 0), lat = this.lonlat.filter((_, k) => k % 2 === 1);
+    const ext = (a, f) => a.reduce((x, y) => f(x, y));
+    this.area = L.latLngBounds([ext(lat, Math.min), ext(lon, Math.min)], [ext(lat, Math.max), ext(lon, Math.max)]);
+    this.limit();
     this.netLayer.redraw();
+  }
+  limit() {
+    const z = this.map.getSize();
+    if (!this.area || !z.x || !z.y) return;
+    this.map.setMaxBounds(this.area.pad(0.75));
+    this.map.setMinZoom(Math.floor(4 * this.map.getBoundsZoom(this.area)) / 4 - 0.5);
   }
   setSkeleton(nodes) { this.sk = nodes; }
   setBatch(paths) {
@@ -435,7 +453,7 @@ export class MapView {
     const ph = ((performance.now() - A.start) % A.period) / A.period;
     const now = A.t0 + ph * (A.t1 - A.t0);
     this.replay.querySelector(".bar i").style.width = (ph * 100).toFixed(1) + "%";
-    this.replay.querySelector("#rpClock").textContent = A.clock ? fmtTime(Math.round(now)) : `${Math.round(ph * 100)}% of each trip`;
+    this.replay.querySelector("#rpClock").textContent = A.clock ? fmtTime(Math.round(now)) : `${Math.round(ph * 100)}% of each trajectory`;
     g.fillStyle = "#111827";
     for (const r of A.items) {
       const tt = r.tt;

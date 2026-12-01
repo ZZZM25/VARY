@@ -78,9 +78,7 @@ class Engine:
         self.ds, self.chain = ds, chain
         self.lock = threading.RLock()
         bounds = equi_depth([t.a for t in ds.all[: ds.n0]], config.K)
-        t0 = time.perf_counter()
         self.idx = Index(ds, ds.n0, bounds)
-        self.build_ms = (time.perf_counter() - t0) * 1000
         self.bounds = bounds
         self.client_ra = RATree(ds.net, config.THETA, bounds, config.BETA)
         self.dataset_id = H("VARY", ds.name)
@@ -143,12 +141,12 @@ class Engine:
         ts, te, a, ln = leaf[1:]
         T, A, S = q["T"], q["A"], q["S"]
         if not leaf_match(ts, te, a, ln, None, A, q["F"]):
-            return "attribute", False, None
+            return False
         for e in sorted(edges_of_i, key=lambda x: (plan_edges[x] != "in", x)):
             if T is None or (T[0] <= ts and te <= T[1]):
-                return "direct", True, e
+                return True
         if traj is None:
-            return "traversals", None, None
+            return None
         v, t = traj
         net = self.ds.net
         for k in range(1, len(v)):
@@ -164,29 +162,29 @@ class Engine:
                     continue
                 lo, hi = tin + u[0] * (tout - tin), tin + u[1] * (tout - tin)
             if lo <= T[1] and hi >= T[0]:
-                return "traversals", True, e
-        return "traversals", False, None
+                return True
+        return False
 
     def decide_openings(self, edges_of_i, leaf, q, plan_edges, ev, i):
         digest, ts, te = leaf[0], leaf[1], leaf[2]
         T, S = q["T"], q["S"]
         if ev is None:
-            return "traversals", None, None, f"Candidate trajectory {i} needs its traversals opened, but none is sent."
+            return None, f"Candidate trajectory {i} needs its traversals opened, but none is sent."
         m, by_edge = ev
         net = self.ds.net
         for e, mult in sorted(edges_of_i.items()):
             ops = by_edge.get(e) or []
             if len(ops) != mult:
-                return "traversals", None, None, (f"Candidate trajectory {i} traverses road segment {e} {mult} time{'s' if mult != 1 else ''}, "
-                                          f"but {len(ops)} traversal{'s are' if len(ops) != 1 else ' is'} opened.")
+                return None, (f"Candidate trajectory {i} traverses road segment {e} {mult} time{'s' if mult != 1 else ''}, "
+                              f"but {len(ops)} traversal{'s are' if len(ops) != 1 else ' is'} opened.")
             seen = set()
             for op in ops:
                 k, vp, vn, tin, tout = op[:5]
                 if k in seen or frozenset((vp, vn)) != frozenset(net.edges[e]):
-                    return "traversals", None, None, f"An opened traversal of trajectory {i} is not a traversal of road segment {e}."
+                    return None, f"An opened traversal of trajectory {i} is not a traversal of road segment {e}."
                 seen.add(k)
                 if not verify_opening(op, digest, m, ts, te):
-                    return "traversals", None, None, f"An opened traversal of trajectory {i} does not match the digest in its TA-tree leaf."
+                    return None, f"An opened traversal of trajectory {i} does not match the digest in its TA-tree leaf."
                 if plan_edges[e] == "in":
                     lo, hi = tin, tout
                 else:
@@ -195,8 +193,8 @@ class Engine:
                         continue
                     lo, hi = tin + u[0] * (tout - tin), tin + u[1] * (tout - tin)
                 if lo <= T[1] and hi >= T[0]:
-                    return "traversals", True, e, None
-        return "traversals", False, None, None
+                    return True, None
+        return False, None
 
     # service provider
     def sp_answer(self, q, attacks=()):
@@ -206,13 +204,9 @@ class Engine:
             hist = self.chain.history(self.dataset_id)
             if len(hist) >= 2:
                 idx = self.snapshot(hist[-2]["n"])
-                applied.append({"attack": "stale", "detail": f"answered from version {len(hist) - 1}, with n = {idx.n:,}"})
+                applied.append({"attack": "stale", "detail": f"returned an answer from version {len(hist) - 1}"})
         resp = {"proof_S": None, "evidence": {}, "prune": self.prune}
-        if q["id"] is not None:
-            i = q["id"]
-            resp["proof_T"], _, _ = idx.ta.walk(None, None, False, want=[i] if 0 <= i < idx.n else [])
-            results = [i] if 0 <= i < idx.n else []
-        elif q["S"] is not None:
+        if q["S"] is not None:
             plan_edges, need = idx.ra.plan(q["S"])
             J = self.buckets_for(q["A"])
             rt = idx.ta.walk(q["T"], None, False)[1] if q["T"] is not None else [(0, idx.n - 1)]
@@ -227,9 +221,9 @@ class Engine:
             for i, es in cands.items():
                 tr = self.ds.all[i]
                 leaf = idx.ta.leaves[i]
-                rule, ok, e = self.decide(es, leaf, q, plan_edges, None)
+                ok = self.decide(es, leaf, q, plan_edges, None)
                 if ok is None:
-                    rule, ok, e = self.decide(es, leaf, q, plan_edges, (tr.v, tr.t))
+                    ok = self.decide(es, leaf, q, plan_edges, (tr.v, tr.t))
                     if not ok:
                         resp["evidence"][i] = (tr.m, {e2: open_traversals(tr, e2, self.ds.net) for e2 in sorted(es)})
                 if ok:
@@ -251,14 +245,16 @@ class Engine:
                 if hit not in {r[0] for r in ret}:
                     tr = self.ds.all[hit]
                     ret.append([hit, list(tr.v), list(tr.t)])
-                    detail += " and added it to the answer"
+                    detail += " and added this trajectory to the answer"
                     added.add(hit)
                 applied.append({"attack": "forge", "detail": detail})
         if "hide" in attacks and ret:
-            what, hidden = hide_result(resp, {r[0] for r in ret} - added)
+            what, hidden, named = hide_result(resp, {r[0] for r in ret} - added)
             if what:
                 resp["returned"] = ret = [r for r in ret if r[0] not in hidden]
-                applied.append({"attack": "hide", "detail": f"skipped {what} and thus hid {id_list(sorted(hidden))}"})
+                rest = sorted(hidden - named)
+                applied.append({"attack": "hide", "detail": f"skipped {what}" + (
+                    f" and thus {'also ' if named else ''}hid {id_list(rest)}" if rest else "")})
         if "drop" in attacks and ret:
             gone = ret.pop(len(ret) // 2)
             applied.append({"attack": "drop", "detail": f"removed trajectory {gone[0]} from the answer"})
@@ -274,7 +270,7 @@ class Engine:
         steps, t_all = [], time.perf_counter()
         resp = {"proof_T": None, "proof_S": None, "evidence": None, "returned": None, **(resp if type(resp) is dict else {})}
         latest = self.chain.latest(self.dataset_id)
-        self.chain.log_read("client", self.dataset_id, latest["version"])
+        self.chain.log_read("Client", self.dataset_id, latest["version"])
         n, rootS, rootT = latest["n"], bytes.fromhex(latest["rootS"][2:]), bytes.fromhex(latest["rootT"][2:])
 
         def step(key, title, ok, msg, t, **kw):
@@ -282,47 +278,39 @@ class Engine:
 
         t = t_all
         par_ok = latest.get("params") == "0x" + self.params_hash.hex()
-        step("chain", "Read the latest version on chain", par_ok,
-             f"version {latest['version']}, n = {n:,}, block {latest['block']}" if par_ok else
+        step("chain", "Read the latest tuple", par_ok,
+             f"Version {latest['version']} · n = {n:,} · block {latest['block']}" if par_ok else
              f"The public parameters committed in version {latest['version']} differ from those that the client uses.", t,
              detail={"rootS": latest["rootS"], "rootT": latest["rootT"]})
 
         t = time.perf_counter()
         ra_pub = self.client_ra
         plan_edges, need, J = {}, set(), set()
-        if q["id"] is not None:
-            mode, plan_msg = "lookup", f"lookup of trajectory {q['id']} by one inclusion proof in the TA-tree"
-        elif q["S"] is not None:
+        if q["S"] is not None:
             mode = "S"
             plan_edges, need = ra_pub.plan(q["S"])
             J = self.buckets_for(q["A"])
             nin = sum(1 for v in plan_edges.values() if v == "in")
-            plan_msg = (f"{num(len(need), 'skeleton node')} · {num(nin, 'road segment')} inside S and {len(plan_edges) - nin:,} crossing it · "
+            plan_msg = (f"{num(len(need), 'skeleton node')} · {num(nin, 'road segment')} inside S · {len(plan_edges) - nin:,} crossing S · "
                         f"bucket{'s' if len(J) != 1 else ''} {fmt_buckets(J)}" + ("" if resp.get("prune", True) else " · without skipping by identifier intervals"))
         else:
             mode = "noS"
-            plan_msg = "the TA-tree alone, pruned on " + (" and ".join(
-                x for x, on in (("lifetimes", q["T"] is not None), ("attribute ranges", q["A"] is not None or q["F"])) if on)
-                or "nothing, i.e., a full scan")
-        step("plan", "Derive the access plan from public information", True, plan_msg, t)
+            keys = [x for x, on in (("lifetimes", q["T"] is not None), ("attribute ranges", q["A"] is not None or q["F"])) if on]
+            plan_msg = "TA-tree only · " + ("pruned on " + " and ".join(keys) if keys else "full scan")
+        step("plan", "Derive the access plan", True, plan_msg, t)
 
         t = time.perf_counter()
-        ta_res = verify_walk(resp["proof_T"], n, None if mode == "lookup" else q["T"],
-                             q["A"] if mode == "noS" else None, mode, q["F"] if mode == "noS" else None)
+        ta_res = verify_walk(resp["proof_T"], n, q["T"], q["A"] if mode == "noS" else None, mode, q["F"] if mode == "noS" else None)
         root_ok = ta_res["root"] == rootT
-        hidden = mode == "lookup" and 0 <= q["id"] < n and q["id"] not in ta_res["leaves"]
-        ok_t = not ta_res["errors"] and root_ok and not hidden
+        ok_t = not ta_res["errors"] and root_ok
         st = ta_res["stats"]
-        msg = (f"{num(st['pruned'], 'node')} pruned, {st['certified']:,} certified, and {st['opened']:,} opened · {num(st['leaves'], 'leaf', 'leaves')}"
-               + (f" · Rt as {len(ta_res['rt'])} interval{'s' if len(ta_res['rt']) != 1 else ''}" if mode == "S" else ""))
+        msg = (f"{num(st['pruned'], 'node')} pruned · {st['certified']:,} certified · {st['opened']:,} opened · {num(st['leaves'], 'leaf', 'leaves')}"
+               + (f" · {num(len(ta_res['rt']), 'interval')} in R_t" if mode == "S" else ""))
         if ta_res["errors"]:
             msg = ta_res["errors"][0]
         elif not root_ok:
-            msg = f"The recomputed root {hx(ta_res['root'])} of the TA-tree differs from the root {hx(rootT)} on chain."
-        elif hidden:
-            msg = (f"The answer is incomplete, because the VO does not reveal the TA-tree leaf of trajectory {q['id']}, "
-                   f"although {q['id']} < n = {n:,}.")
-        step("ta", "Replay the TA-tree walk and recompute its root", ok_t, msg, t, root=hx(ta_res["root"], 64) if ta_res["root"] else None)
+            msg = "The recomputed root digest of the TA-tree differs from the one on the blockchain."
+        step("ta", "Replay the TA-tree and check root_T", ok_t, msg, t, root=hx(ta_res["root"], 64) if ta_res["root"] else None)
 
         ra_res = None
         ok_s = True
@@ -332,17 +320,16 @@ class Engine:
             ra_res = verify_ra(resp["proof_S"], ra_pub, need, plan_edges, J, rt if resp.get("prune", True) else [(0, n - 1)])
             ok_s = not ra_res["errors"] and ra_res["root"] == rootS
             s = ra_res["stats"]
-            msg = (f"{num(s['records'], 'record')} · {num(s['chains'], 'chain')} walked and {s['chains_skipped']:,} skipped as a whole · "
-                   f"{num(s['blocks_opened'], 'block')} opened and {s['blocks_skipped']:,} skipped · {num(s['bucket_hashes'], 'bucket-tree digest')}")
+            msg = (f"{num(s['records'], 'record')} · {num(s['chains_skipped'], 'chain')} skipped · "
+                   f"{num(s['blocks_opened'], 'block')} opened · {num(s['blocks_skipped'], 'block')} skipped")
             if ra_res["errors"]:
                 msg = ra_res["errors"][0]
             elif not ok_s:
-                msg = f"The recomputed root {hx(ra_res['root'])} of the RA-tree differs from the root {hx(rootS)} on chain."
-            step("ra", "Replay the RA-tree and recompute its root", ok_s, msg, t, root=hx(ra_res["root"], 64))
+                msg = "The recomputed root digest of the RA-tree differs from the one on the blockchain."
+            step("ra", "Replay the RA-tree and check root_S", ok_s, msg, t, root=hx(ra_res["root"], 64))
 
         t = time.perf_counter()
-        rules = {"attribute": 0, "direct": 0, "traversals": 0}
-        decided, cand_errors, accepted = {}, [], set()
+        cand_errors, accepted = [], set()
         returned, malformed = {}, type(resp["returned"]) is not list
         for r in [] if malformed else resp["returned"]:
             if trajectory_ok(r) and r[0] not in returned:
@@ -353,51 +340,37 @@ class Engine:
         if evidence is None:
             evidence = {}
             cand_errors.append("The opened traversals in the VO are malformed.")
-        n_rs = 0
         if mode == "S":
             cands = {}
             rt = ta_res["rt"] if q["T"] is not None else [(0, n - 1)]
-            rs = set()
             for i, e in ra_res["pairs"]:
-                rs.add(i)
                 if iv_contains(rt, i):
                     es = cands.setdefault(i, {})
                     es[e] = es.get(e, 0) + 1
-            n_rs = len(rs)
             for i, es in cands.items():
                 leaf = ta_res["leaves"].get(i)
                 if leaf is None:
                     cand_errors.append(f"Candidate trajectory {i} comes without its TA-tree leaf.")
                     continue
-                rule, ok, e = self.decide(es, leaf, q, plan_edges, None)
+                ok = self.decide(es, leaf, q, plan_edges, None)
                 if ok is None:
                     if i not in returned:
-                        rule, ok, e, err = self.decide_openings(es, leaf, q, plan_edges, evidence.get(i), i)
+                        ok, err = self.decide_openings(es, leaf, q, plan_edges, evidence.get(i), i)
                         if err:
                             cand_errors.append(err)
                             continue
                     elif recompute_digest(*returned[i]) == leaf[0]:
-                        rule, ok, e = self.decide(es, leaf, q, plan_edges, returned[i])
+                        ok = self.decide(es, leaf, q, plan_edges, returned[i])
                     else:
                         continue
-                rules[rule] += 1
-                decided[i] = (rule, e)
                 if ok:
                     accepted.add(i)
-            msg = (f"|Rs| = {n_rs:,} · {num(len(cands), 'candidate')}: {rules['attribute']:,} rejected for their attributes, "
-                   f"{rules['direct']:,} accepted directly, and {rules['traversals']:,} decided from their traversals · "
-                   f"{len(accepted):,} accepted")
+            msg = f"{num(len(cands), 'candidate')} · {len(accepted):,} satisf{'ies' if len(accepted) == 1 else 'y'} the query"
             if cand_errors:
                 msg = cand_errors[0]
-            step("cand", "Recompute the decision on every candidate", not cand_errors, msg, t)
-        elif mode == "noS":
-            accepted = set(ta_res["matches"])
-            for i in accepted:
-                decided[i] = ("TA", None)
+            step("cand", "Check the candidates", not cand_errors, msg, t)
         else:
-            accepted = {q["id"]} if q["id"] in ta_res["leaves"] else set()
-            for i in accepted:
-                decided[i] = ("ID", None)
+            accepted = set(ta_res["matches"])
 
         t = time.perf_counter()
         claimed = returned
@@ -428,11 +401,11 @@ class Engine:
         elif extra:
             msg = f"The answer is unsound, because trajectory {extra[0]} is returned but does not satisfy the query."
         else:
-            msg = (f"all {len(claimed):,} match their TA-tree leaves" if len(claimed) != 1
-                   else "the trajectory matches its TA-tree leaf") + ", none is missing, and none is extra"
+            msg = (f"{len(claimed):,} match their TA-tree leaves" if len(claimed) != 1
+                   else "1 matches its TA-tree leaf") + " · none missing · none extra"
         if mode != "S" and cand_errors:
             res_ok, msg = False, cand_errors[0]
-        step("results", "Check every returned trajectory against its TA-tree leaf", res_ok, msg, t)
+        step("results", "Check the results", res_ok, msg, t)
 
         final = sorted(i for i in claimed if i in accepted and i not in bad_digest)
 
@@ -445,17 +418,17 @@ class Engine:
                        for ev in evidence.values())}
         return {"ok": ok, "diagnosis": diag, "steps": steps,
                 "verify_ms": (time.perf_counter() - t_all) * 1000, "vo": vo,
-                "final": final, "decided": decided, "missing": missing, "extra": extra, "bad_digest": bad_digest,
+                "final": final, "missing": missing, "extra": extra, "bad_digest": bad_digest,
                 "ta_viz": ta_res["viz"], "ra_viz": ra_res["viz_sk"] if ra_res else {},
                 "rec_viz": ra_res["viz_rec"] if ra_res else {}, "plan_edges": plan_edges,
                 "n": n, "version": latest["version"],
                 "ra_stats": ra_res["stats"] if ra_res else {}}
 
     def diagnose_stale(self, q, resp, hist):
-        mode = "lookup" if q["id"] is not None else ("S" if q["S"] is not None else "noS")
+        mode = "S" if q["S"] is not None else "noS"
         for h in reversed(hist[:-1]):
-            ta_res = verify_walk(resp["proof_T"], h["n"], None if mode == "lookup" else q["T"],
-                                 q["A"] if mode == "noS" else None, mode, q["F"] if mode == "noS" else None)
+            ta_res = verify_walk(resp["proof_T"], h["n"], q["T"], q["A"] if mode == "noS" else None, mode,
+                                 q["F"] if mode == "noS" else None)
             if ta_res["errors"] or hx(ta_res["root"], 64) != h["rootT"]:
                 continue
             if mode == "S":
@@ -466,8 +439,8 @@ class Engine:
                                    rt if resp.get("prune", True) else [(0, h["n"] - 1)])
                 if ra_res["errors"] or hx(ra_res["root"], 64) != h["rootS"]:
                     continue
-            return (f"The answer is stale, because the VO reproduces the roots of version {h['version']}, with n = {h['n']:,}, "
-                    f"while the latest version is {hist[-1]['version']}.")
+            return (f"The answer is outdated, because the VO reproduces the root digests of version {h['version']} "
+                    f"rather than those of version {hist[-1]['version']}.")
         return None
 
     def run(self, q, attacks=()):
@@ -476,7 +449,7 @@ class Engine:
             rep = self.verify(q, resp)
             if not resp["attacks"]:
                 self.last = rep
-            if q["S"] is not None and q["id"] is None and not resp["attacks"] and rep["ok"]:
+            if q["S"] is not None and not resp["attacks"] and rep["ok"]:
                 key = (q["S"], q["T"], q["A"], json.dumps(q["F"], sort_keys=True), rep["version"])
                 self.mode_stats.setdefault(key, {})[resp["prune"]] = {
                     "vo": sum(rep["vo"].values()), "verify_ms": rep["verify_ms"],
@@ -568,7 +541,7 @@ def hide_result(resp, results):
             for i in results.intersection(ids):
                 blocks[i] = blocks.get(i, 0) + 1
         if not blocks:
-            return None, set()
+            return None, set(), set()
         target = min(blocks, key=lambda i: (blocks[i], i))
 
         def forged(ids):
@@ -598,8 +571,9 @@ def hide_result(resp, results):
         resp["proof_S"] = rec(resp["proof_S"])
         remaining = {i for i, _ in sp_pairs(resp["proof_S"])}
         k = blocks[target]
-        what = f"the {k} blocks that hold trajectory {target}" if k > 1 else f"the block that holds trajectory {target}"
-        return what + (" under forged identifier intervals" if k > 1 else " under a forged identifier interval"), results - remaining
+        what = (f"the {k} blocks that hold trajectory {target} by forging their identifier intervals" if k > 1
+                else f"the block that holds trajectory {target} by forging its identifier interval")
+        return what, results - remaining, {target}
 
     hit = []
     hidden = set()
@@ -612,13 +586,13 @@ def hide_result(resp, results):
         h = results.intersection(leaves)
         if h and p[1] <= 4:
             hidden.update(h)
-            hit.append(f"the TA-tree node over [{leaves[0]}, {leaves[-1]}] under a forged summary")
+            hit.append(f"the TA-tree node over [{leaves[0]}, {leaves[-1]}] by forging its summary")
             d, _ = ta_digest(p)
             return ("S", p[1], p[2], d, (0, 0, 0) + (-1,) * 7)
         return ("O", p[1], p[2], rec(p[3]), rec(p[4]))
 
     resp["proof_T"] = [rec(p) for p in resp["proof_T"]]
-    return (hit[0] if hit else None), hidden
+    return (hit[0] if hit else None), hidden, set()
 
 
 def collect_leaves(p, out):

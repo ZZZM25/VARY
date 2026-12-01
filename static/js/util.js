@@ -11,6 +11,9 @@ export function el(html) {
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+export const sym = (s) => esc(s).replace(/root_([ST])/g, "<em>root</em><sub>$1</sub>").replace(/R_t/g, "<em>R</em><sub>t</sub>").replace(/\bn = /g, "<em>n</em> = ");
+export const RT = sym("R_t"), ROOT_S = sym("root_S"), ROOT_T = sym("root_T");
+
 let TZ = 8;
 export const setTz = (h) => (TZ = h);
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -26,6 +29,9 @@ export function fmtTime(t, withYear = false) {
 export function fmtDay(t) {
   const p = parts(t);
   return `${MON[p.mo]} ${p.d}`;
+}
+export function fmtRange(a, b) {
+  return fmtDay(a) === fmtDay(b) ? `${fmtTime(a)}–${fmtTime(b).split(" ")[2]}` : `${fmtTime(a)} – ${fmtTime(b)}`;
 }
 export function localMidnight(t) {
   return Math.floor((t + TZ * 3600) / 86400) * 86400 - TZ * 3600;

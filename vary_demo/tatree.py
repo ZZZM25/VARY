@@ -116,7 +116,7 @@ def iv_contains(rt, i):
 
 
 def verify_walk(proof, n, T, A, mode, F=None):
-    """mode: "S" (with a spatial range), "noS" (without one), or "lookup"."""
+    """mode: "S" (with a spatial range) or "noS" (without one)."""
     errors, rt, leaves, matches, viz = [], [], {}, [], []
     stats = {"pruned": 0, "certified": 0, "opened": 0, "leaves": 0, "bytes": 0}
     if not ta_ok(proof):
@@ -143,11 +143,8 @@ def verify_walk(proof, n, T, A, mode, F=None):
                     rt.append((lo, hi))
                     stats["certified"] += 1
                     viz.append((h, lo, hi, "certified"))
-                elif mode == "noS":
-                    errors.append(f"The TA-tree node over [{lo}, {hi}] matches, but its leaves are not revealed.")
                 else:
-                    stats["pruned"] += 1
-                    viz.append((h, lo, hi, "pruned"))
+                    errors.append(f"The TA-tree node over [{lo}, {hi}] matches, but its leaves are not revealed.")
             else:
                 stats["pruned"] += 1
                 viz.append((h, lo, hi, "pruned"))

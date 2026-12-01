@@ -18,19 +18,19 @@ DATASETS = {
         "center": [124.0, -21.5], "zoom": 13,
     },
     "xian": {
-        "label": "Xi'an", "source": "DiDi ride-hailing, Oct 2018", "tz": 8,
+        "label": "Xi'an", "source": "DiDi, October 2018", "tz": 8,
         "initial_until": 1538784000,
         "batch_s": 3 * 3600,
         "center": [108.947, 34.259], "zoom": 13,
     },
     "chengdu": {
-        "label": "Chengdu", "source": "DiDi ride-hailing, Oct 2018", "tz": 8,
+        "label": "Chengdu", "source": "DiDi, October 2018", "tz": 8,
         "initial_until": None, "initial_frac": 0.75,
         "batch_s": 3600,
         "center": [104.066, 30.66], "zoom": 13,
     },
     "geolife": {
-        "label": "Geolife", "source": "Microsoft Research, 2008-2009", "tz": 8,
+        "label": "Geolife", "source": "Microsoft, 2008–2009", "tz": 8,
         "initial_until": None, "initial_frac": 0.75,
         "batch_s": 14 * 86400,
         "center": [116.33, 39.98], "zoom": 13,

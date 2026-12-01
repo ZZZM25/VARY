@@ -1,5 +1,10 @@
-import { $, $$, el, esc, api, toast, fmtTime, fmtSpan, fmtBytes, bytesParts, fmtInt, fmtMs, short, localMidnight, fmtDay } from "./util.js";
+import { $, $$, el, esc, sym, ROOT_S, ROOT_T, api, toast, fmtTime, fmtSpan, fmtBytes, bytesParts, fmtInt, fmtMs, short, localMidnight, fmtDay } from "./util.js";
 import { Brush } from "./brush.js";
+
+const detail = (msg) => {
+  const all = msg.split(" · ");
+  return all.map((x) => (all.length === 1 ? sym(x) : sym(x).replace(x.length <= 22 ? / /g : / (?=[^ ]*$)/, "&nbsp;"))).join("&nbsp;· ");
+};
 
 const openEnd = (r, b) => r && [r[0], r[1] >= b.max ? 1e6 : r[1]];
 const rangeText = (r, b, unit) => (r[1] >= b.max ? `≥ ${r[0]} ${unit}` : `${r[0]}–${r[1]} ${unit}`);
@@ -8,7 +13,7 @@ function stepsHtml(res) {
   return res.verify.steps.map((s, k) => `
     <div class="step ${s.ok ? "" : "fail"}">
       <div class="no">${k + 1}</div>
-      <div><div class="tt">${esc(s.title)}</div><div class="mm">${esc(s.msg)}</div></div>
+      <div><div class="tt">${sym(s.title)}</div><div class="mm">${detail(s.msg)}</div></div>
       <div class="ms">${fmtMs(s.ms)} ms</div>
     </div>`).join("");
 }
@@ -17,7 +22,7 @@ export function verdictHtml(res) {
   const v = res.verify;
   const fail = v.steps.find((s) => !s.ok);
   return v.ok
-    ? `<div class="verdict ok"><span class="ic">✓</span><div><div class="l1">Sound and complete</div><div class="l2">verified against version ${res.version} on chain</div></div></div>`
+    ? `<div class="verdict ok"><span class="ic">✓</span><div><div class="l1">Sound and complete</div><div class="l2">Verified against version ${res.version} on the blockchain</div></div></div>`
     : `<div class="verdict bad"><span class="ic">✕</span><div><div class="l1">Answer rejected</div><div class="l2">${esc(v.diagnosis || fail?.msg || "")}</div></div></div>`;
 }
 
@@ -36,8 +41,6 @@ export class ClientScreen {
     }
     $("#drawBtn").addEventListener("click", () => app.map.startDraw());
     $("#runBtn").addEventListener("click", () => this.run());
-    $("#lookupBtn").addEventListener("click", () => this.lookup());
-    $("#lookupId").addEventListener("keydown", (e) => e.key === "Enter" && this.lookup());
     this.bT = new Brush($("#brushT"), { min: 0, max: 1, step: 900, onChange: (a, b) => this.setT([a, b], false) });
     this.bA = new Brush($("#brushA"), { min: 0, max: 80, step: 0.5, onChange: (a, b) => this.setA([a, b], false) });
     this.bL = new Brush($("#brushL"), { min: 0, max: 50, step: 0.5, plain: true, onChange: (a, b) => this.setF("length", [a, b]) });
@@ -133,7 +136,7 @@ export class ClientScreen {
     const J = [];
     for (let j = 0; j < b.length - 1; j++) if (b[j + 1] > a[0] && b[j] <= a[1]) J.push(j);
     $("#aRead").textContent = rangeText(a, this.bA, "km/h");
-    $("#aBuckets").textContent = !J.length ? "" : J.length === 1 ? `bucket B${J[0]}` : `buckets B${J[0]}–B${J[J.length - 1]}`;
+    $("#aBuckets").textContent = !J.length ? "" : J.length === 1 ? `Bucket B${J[0]}` : `Buckets B${J[0]}–B${J[J.length - 1]}`;
   }
   setF(k, r) {
     this.Q.F[k] = r;
@@ -144,16 +147,16 @@ export class ClientScreen {
   updateShape() {
     const names = ["S", "T", "A", "F"].filter((k) => this.Q.on[k]);
     const plan = this.Q.on.S ? "RA-tree + TA-tree" : names.length ? "TA-tree" : "TA-tree, full scan";
-    $("#shapeLine").innerHTML = `<b>${names.join(" + ") || "no predicate"}</b> · ${plan}`;
+    $("#shapeLine").innerHTML = `<b>${names.join(" + ") || "No predicate"}</b> · ${plan}`;
   }
 
-  body(extra = {}) {
+  body() {
     const on = this.Q.on;
     const F = { length: openEnd(this.Q.F.length, this.bL), duration: openEnd(this.Q.F.duration, this.bD) };
-    return { ds: this.app.ds, S: on.S ? this.Q.S : null, T: on.T ? this.Q.T : null, A: on.A ? openEnd(this.Q.A, this.bA) : null, F: on.F ? F : null, ...extra };
+    return { ds: this.app.ds, S: on.S ? this.Q.S : null, T: on.T ? this.Q.T : null, A: on.A ? openEnd(this.Q.A, this.bA) : null, F: on.F ? F : null };
   }
 
-  async run(extra = {}, force = false) {
+  async run(force = false) {
     if (this.busy && !force) return;
     const no = (this.runNo = (this.runNo || 0) + 1);
     this.busy = true;
@@ -161,7 +164,7 @@ export class ClientScreen {
     b.disabled = true;
     b.textContent = "Running…";
     try {
-      this.lastBody = this.body(extra);
+      this.lastBody = this.body();
       const res = await api("/api/query", this.lastBody);
       if (no === this.runNo) this.app.onResult(res);
     } catch (e) {
@@ -173,11 +176,6 @@ export class ClientScreen {
         b.textContent = "Run query";
       }
     }
-  }
-  lookup() {
-    const v = $("#lookupId").value.trim();
-    if (!/^\d+$/.test(v)) return toast("Enter a trajectory identifier", "bad");
-    this.run({ id: +v, S: null, T: null, A: null, F: null });
   }
 
   show(res) {
@@ -195,32 +193,32 @@ export class ClientScreen {
     $("#verBody").innerHTML = `
       ${verdictHtml(res)}
       <div class="cells" style="margin:10px 0 12px">
-        <div><div class="v">${fmtInt(mt.results)}</div><div class="k">${mt.results === 1 ? "result" : "results"}</div></div>
+        <div><div class="v">${fmtInt(mt.results)}</div><div class="k">${mt.results === 1 ? "Result" : "Results"}</div></div>
         <div><div class="v">${vb}<small>${vu}</small></div><div class="k">VO size</div></div>
-        <div><div class="v">${fmtMs(v.ms)}<small>ms</small></div><div class="k">verification time</div></div>
+        <div><div class="v">${fmtMs(v.ms)}<small>ms</small></div><div class="k">Verification time</div></div>
       </div>
-      <div class="label">Checks</div>
+      <div class="label">Verification steps</div>
       <div class="checks">${stepsHtml(res)}</div>
       <div>
-      <div class="label" style="margin-top:12px">Roots</div>
-      <table class="table" style="margin-top:4px"><thead><tr><th></th><th>recomputed</th><th>on chain</th><th></th></tr></thead><tbody>
-        ${ra ? rootRow("root<sub>S</sub>", ra.root, chain.detail.rootS, ra.ok) : ""}
-        ${rootRow("root<sub>T</sub>", ta.root, chain.detail.rootT, ta.ok)}
+      <div class="label" style="margin-top:12px">Root digests</div>
+      <table class="table" style="margin-top:4px"><thead><tr><th></th><th>Recomputed</th><th>On the blockchain</th><th></th></tr></thead><tbody>
+        ${ra ? rootRow(ROOT_S, ra.root, chain.detail.rootS, ra.ok) : ""}
+        ${rootRow(ROOT_T, ta.root, chain.detail.rootT, ta.ok)}
       </tbody></table>
       <div class="label" style="margin-top:12px">VO composition</div>
       <div class="bar1" style="margin:6px 0"><i style="width:${(100 * vo.S) / tot}%;background:#1d4ed8"></i><i style="width:${(100 * vo.T) / tot}%;background:#93b0ee"></i><i style="width:${(100 * vo.L) / tot}%;background:#c3c8d0"></i></div>
-      <div class="small muted"><span class="sw" style="background:#1d4ed8"></span>RA-tree ${fmtBytes(vo.S)} · <span class="sw" style="background:#93b0ee"></span>TA-tree ${fmtBytes(vo.T)} · <span style="white-space:nowrap"><span class="sw" style="background:#c3c8d0"></span>opened traversals ${fmtBytes(vo.L)}</span></div>
+      <div class="small muted"><span class="sw" style="background:#1d4ed8"></span>RA-tree ${fmtBytes(vo.S)} · <span class="sw" style="background:#93b0ee"></span>TA-tree ${fmtBytes(vo.T)} · <span style="white-space:nowrap"><span class="sw" style="background:#c3c8d0"></span>Traversals ${fmtBytes(vo.L)}</span></div>
       </div>`;
     const listed = Math.min(500, res.results.length), drawn = res.results.length - res.truncated;
     const rows = res.results.slice(0, listed).map((r) => `
       <tr class="click ${r.status === "ok" ? "" : "bad"}" data-id="${r.id}">
         <td class="mono">${r.id}</td><td>${fmtTime(r.t[0])}</td><td>${fmtTime(r.t[1]).split(" ")[2]}</td><td class="num">${r.speed}</td><td class="num">${r.length}</td>
-        <td>${r.rule || ""}</td><td>${r.status === "ok" ? '<span class="ok-t">✓</span>' : '<span class="tag bad">' + (r.status === "bad" ? "digest mismatch" : "unsound") + "</span>"}</td></tr>`).join("");
+        <td class="num">${r.duration.toFixed(1)}</td><td>${r.status === "ok" ? '<span class="ok-t">✓</span>' : '<span class="tag bad">' + (r.status === "bad" ? "digest mismatch" : "unsound") + "</span>"}</td></tr>`).join("");
     const miss = (res.missing || []).map((i) => `<tr class="bad"><td class="mono">${i}</td><td colspan="5">satisfies the query but is missing from the answer</td><td><span class="tag bad">missing</span></td></tr>`).join("");
     $("#resCount").textContent = `${fmtInt(mt.results)} verified` + (res.results.length > listed ? ` · the first ${fmtInt(listed)} are listed` : "")
       + (res.truncated ? ` and the first ${fmtInt(drawn)} are drawn` : "");
     $("#resBody").innerHTML = res.results.length || miss
-      ? `<table class="table"><thead><tr><th>trajectory</th><th>start</th><th>end</th><th class="num">km/h</th><th class="num">km</th><th>decided by</th><th></th></tr></thead><tbody>${miss}${rows}</tbody></table>`
+      ? `<table class="table"><thead><tr><th>Trajectory</th><th>Start</th><th>End</th><th class="num">Speed (km/h)</th><th class="num">Length (km)</th><th class="num">Duration (min)</th><th></th></tr></thead><tbody>${miss}${rows}</tbody></table>`
       : `<div class="empty">No trajectory satisfies the query.</div>`;
     $$("#resBody tr.click").forEach((tr) =>
       tr.addEventListener("click", () => {

@@ -319,7 +319,7 @@ class RATree:
 
 def verify_ra(proof, ra_public, need, plan_edges, J, rt):
     errors, pairs, viz_sk, viz_rec = [], [], {}, {}
-    st = {"sk_pruned": 0, "sk_opened": 0, "records": 0, "chains": 0, "bucket_hashes": 0, "chains_skipped": 0,
+    st = {"sk_pruned": 0, "sk_opened": 0, "records": 0, "chains_skipped": 0,
           "blocks_opened": 0, "blocks_skipped": 0, "bytes": 0}
     beta = ra_public.beta
     if not ra_ok(proof):
@@ -422,7 +422,6 @@ def verify_ra(proof, ra_public, need, plan_edges, J, rt):
                 viz_rec.setdefault(e, {})[j] = "chain-skipped"
                 leaves[pos] = H(root, tuple(iv))
             else:
-                st["chains"] += 1
                 st["bytes"] += 4
                 root, span = verify_chain(x, e, j)
                 leaves[pos] = H(root, span)
@@ -433,13 +432,11 @@ def verify_ra(proof, ra_public, need, plan_edges, J, rt):
             if opened or not order:
                 errors.append(f"The bucket-tree root of edge {e} is sent, although buckets of the edge are opened.")
             st["bytes"] += 32
-            st["bucket_hashes"] += 1
             broot = mp
         elif not order:
             broot = ZERO
         else:
             st["bytes"] += 32 * len(mp)
-            st["bucket_hashes"] += len(mp)
             try:
                 broot = merkle_root_from(len(order), leaves, mp)
             except (ValueError, KeyError):

@@ -10,7 +10,6 @@ from . import config
 from .chain import EthChain
 from .dataset import Dataset
 from .engine import ATTACKS, Engine
-from .hashing import H
 
 STATIC = os.path.join(config.ROOT, "static")
 app = Flask(__name__, static_folder=STATIC, static_url_path="/static")
@@ -137,7 +136,7 @@ def _meta(e):
             "speed_hist": sp, "bounds": e.params["bounds_kmh"],
             "length_max": math.ceil(max(t.length for t in loaded)), "duration_max": math.ceil(max(t.duration for t in loaded) / 60),
             "params": e.params, "presets": presets,
-            "build_ms": e.build_ms, "skeleton_nodes": len(e.idx.ra.nodes),
+            "skeleton_nodes": len(e.idx.ra.nodes),
             "can_append": n < len(ds.all),
         }
 
@@ -192,9 +191,7 @@ def parse_query(body):
         r = rng((body.get("F") or {}).get(k), scale=unit, cast=int)
         if r:
             F[k] = r
-    lid = body.get("id")
-    return {"S": S, "T": rng(body.get("T"), cast=int), "A": rng(body.get("A"), scale=10, cast=int),
-            "F": F or None, "id": int(lid) if lid not in (None, "") else None}
+    return {"S": S, "T": rng(body.get("T"), cast=int), "A": rng(body.get("A"), scale=10, cast=int), "F": F or None}
 
 
 @app.route("/api/query", methods=["POST"])
@@ -218,18 +215,16 @@ def query():
         seen.add(i)
         _, v, t = returned[i]
         tr = ds.all[i]
-        dec = rep["decided"].get(i, (None, None))
         drawn = len(results) < MAX_DRAWN
         results.append({"id": i, "v": v if drawn else None, "tt": t if drawn else None, "t": [t[0], t[-1]],
                         "speed": round(tr.speed, 1), "length": round(tr.length, 2), "duration": round(tr.duration / 60, 1),
-                        "rule": dec[0],
                         "status": "bad" if i in rep["bad_digest"] else "extra" if i in rep["extra"] else "ok"})
     pe = rep["plan_edges"]
     vo = rep["vo"]
     out = {
         "n": rep["n"], "version": rep["version"],
         "q": {"S": q["S"], "T": q["T"], "A": [a / 10 for a in q["A"]] if q["A"] else None,
-              "F": {k: [x / F_UNITS[k] for x in r] for k, r in q["F"].items()} if q["F"] else None, "id": q["id"]},
+              "F": {k: [x / F_UNITS[k] for x in r] for k, r in q["F"].items()} if q["F"] else None},
         "plan": {"in": [k for k, v in pe.items() if v == "in"], "cross": [k for k, v in pe.items() if v == "cross"]},
         "sp": {"attacks": resp["attacks"]},
         "verify": {"ok": rep["ok"], "diagnosis": rep["diagnosis"], "steps": rep["steps"], "ms": rep["verify_ms"]},
@@ -325,12 +320,6 @@ def batch():
     trs = e.ds.all[a:b]
     step = max(1, len(trs) // 400)
     return jsonify({"from": a, "to": b, "paths": [t.v for t in trs[::step]]})
-
-
-@app.route("/api/chain/sp_overwrite", methods=["POST"])
-def sp_overwrite():
-    e = engine(ds_name())
-    return jsonify(e.chain.try_publish_as_sp(e.dataset_id, e.idx.n, H("forged S"), H("forged T"), e.params_hash))
 
 
 def main(host="127.0.0.1", port=8000, preload=("sample",)):

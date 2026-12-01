@@ -69,8 +69,8 @@ VARY has four interfaces, one per party. The bar at the top switches between the
 |---|---|---|---|---|
 | 👤 **Client** | Query | Map | Verification | Results |
 | 🏢&nbsp;**Service&nbsp;provider** | RA-tree on the map | Edge record | TA-tree walk | Attacks |
-| 📦 **Data owner** | Dataset and indexes | Road network | Append and publish | Update cost per version |
-| 🔗 **Blockchain** | Chain | Blocks | Contract storage | Transactions and reads |
+| 📦 **Data owner** | Dataset and ADSs | Road network | Append and publish | Update cost per version |
+| 🔗 **Blockchain** | Network and accounts | Blocks | Contract storage | Transactions and reads |
 
 ## 🎬 Scenarios
 
@@ -88,7 +88,7 @@ The four scenarios can be run on the sample data.
 1. Issue a query with S and T in the client interface and open the SP interface.
 2. Panel 3 shows the TA-tree walk. Panel 1 shows the opened leaves and the pruned nodes of the RA-tree.
 3. Click a highlighted road segment in panel 1. Panel 2 shows which of its buckets and blocks are opened or skipped.
-4. Turn off **Skip by identifier intervals** in panel 1 to compare the cost of both settings. Turn it on again afterwards.
+4. Turn off **Skipping by identifier intervals** in panel 1 to compare the cost of both settings. Turn it on again afterwards.
 
 ### 🔄 Scenario 3: Updating ADSs
 
@@ -99,7 +99,7 @@ The four scenarios can be run on the sample data.
 ### 🚨 Scenario 4: Detecting a Malicious SP
 
 1. Issue a query with at least one result in the client interface. The attack *stale* also requires a second version, so append a batch first.
-2. In panel 4 of the SP interface, select one or more attacks and click **Answer with the selected attacks**.
+2. In panel 4 of the SP interface, select one or more attacks and click **Answer with selected attacks**.
 3. The same panel shows the verdict of the client, the reason for it, and what each attack changed.
 
 | Attack | Action of the SP |
@@ -127,7 +127,7 @@ The four scenarios can be run on the sample data.
 The trajectories are counted after map matching and cleaning. Only the sample data is included in this repository.
 
 - 🚕 **Xi'an and Chengdu** are from DiDi: https://outreach.didichuxing.com/
-- 🌏 **Geolife** is from Microsoft Research: https://www.microsoft.com/en-us/download/details.aspx?id=52367
+- 🌏 **Geolife** is from Microsoft: https://www.microsoft.com/en-us/download/details.aspx?id=52367
 
 ### Data Format
 
