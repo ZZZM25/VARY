@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="https://youtu.be/_ybziJt9cFQ">Video</a> |
   <a href="#-getting-started">Getting Started</a> |
   <a href="#-interfaces">Interfaces</a> |
   <a href="#-scenarios">Scenarios</a> |
@@ -24,6 +25,8 @@
 VARY is a verifiable query system for outsourced trajectory data. A query may combine a spatial range (S), a temporal range (T), and ranges on attributes, i.e., the average speed (A) and the trip length and duration (F).
 
 The data owner (DO) outsources its trajectories and two authenticated data structures (ADSs), the RA-tree and the TA-tree, to the service provider (SP) and publishes the root digests of both trees on a blockchain. The SP returns a verification object (VO) with each answer. The client uses the VO and the published root digests to check that the answer is sound and complete.
+
+🎥 A five-minute video shows the four scenarios on the Chengdu dataset: https://youtu.be/_ybziJt9cFQ
 
 ## 🚀 Getting Started
 
